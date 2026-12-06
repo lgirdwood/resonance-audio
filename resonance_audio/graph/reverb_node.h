@@ -17,6 +17,28 @@ limitations under the License.
 #ifndef RESONANCE_AUDIO_GRAPH_REVERB_NODE_H_
 #define RESONANCE_AUDIO_GRAPH_REVERB_NODE_H_
 
+#ifdef RESONANCE_DISABLE_ROOM_REVERB
+
+#include "dsp/fft_manager.h"
+#include "graph/system_settings.h"
+#include "node/processing_node.h"
+
+namespace vraudio {
+
+/* Lightweight stub when room reverb is disabled to save ~1.28 MB DRAM + ~78 KB rodata. */
+class ReverbNode : public ProcessingNode {
+ public:
+  ReverbNode(const SystemSettings&, FftManager*) {}
+  void Update() {}
+
+ protected:
+  const AudioBuffer* AudioProcess(const NodeInput&) override { return nullptr; }
+};
+
+}  // namespace vraudio
+
+#else
+
 #include "api/resonance_audio_api.h"
 #include "base/audio_buffer.h"
 #include "dsp/fft_manager.h"
@@ -93,5 +115,7 @@ class ReverbNode : public ProcessingNode {
 };
 
 }  // namespace vraudio
+
+#endif  // RESONANCE_DISABLE_ROOM_REVERB
 
 #endif  // RESONANCE_AUDIO_GRAPH_REVERB_NODE_H_

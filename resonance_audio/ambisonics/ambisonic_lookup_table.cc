@@ -161,36 +161,51 @@ void AmbisonicLookupTable::GetEncodingCoeffs(
 }
 
 void AmbisonicLookupTable::ComputeEncoderTable() {
+  // Precompute horizontal trig terms (kMaxSupportedAmbisonicOrder + 1 orders x 91 angles)
+  // and flip the loops so |alp_generator.Generate| runs 91 times instead of 8,281.
+  std::vector<float> cos_az((max_ambisonic_order_ + 1) * kNumAzimuths);
+  std::vector<float> sin_az((max_ambisonic_order_ + 1) * kNumAzimuths);
+  for (int m = 0; m <= max_ambisonic_order_; ++m) {
+    for (size_t az = 0; az < kNumAzimuths; ++az) {
+      const float phase = static_cast<float>(m) *
+                          static_cast<float>(az) * kRadiansFromDegrees;
+      cos_az[m * kNumAzimuths + az] = std::cos(phase);
+      sin_az[m * kNumAzimuths + az] = std::sin(phase);
+    }
+  }
 
-  // Associated Legendre polynomial generator.
+  std::vector<float> norm_vals(max_num_coeffs_in_table_);
+  std::vector<size_t> alp_indices(max_num_coeffs_in_table_);
   AssociatedLegendrePolynomialsGenerator alp_generator(
       max_ambisonic_order_, /*condon_shortley_phase=*/false,
       /*compute_negative_order=*/false);
-  // Temporary storage for associated Legendre polynomials generated.
-  std::vector<float> temp_associated_legendre_polynomials;
-  for (size_t azimuth_idx = 0; azimuth_idx < kNumAzimuths; ++azimuth_idx) {
-    for (size_t elevation_idx = 0; elevation_idx < kNumElevations;
-         ++elevation_idx) {
-      const SphericalAngle angle(
-          static_cast<float>(azimuth_idx) * kRadiansFromDegrees,
-          static_cast<float>(elevation_idx) * kRadiansFromDegrees);
-      temp_associated_legendre_polynomials =
-          alp_generator.Generate(std::sin(angle.elevation()));
-      // First spherical harmonic is always equal 1 for all angles so we do not
-      // need to compute and store it.
+  for (int degree = 1; degree <= max_ambisonic_order_; ++degree) {
+    for (int order = -degree; order <= degree; ++order) {
+      const size_t raw_coeff_idx = AcnSequence(degree, order) - 1;
+      norm_vals[raw_coeff_idx] = Sn3dNormalization(degree, order);
+      alp_indices[raw_coeff_idx] =
+          alp_generator.GetIndex(degree, std::abs(order));
+    }
+  }
+
+  for (size_t elevation_idx = 0; elevation_idx < kNumElevations; ++elevation_idx) {
+    const float elevation_rad =
+        static_cast<float>(elevation_idx) * kRadiansFromDegrees;
+    const std::vector<float> alp_vals =
+        alp_generator.Generate(std::sin(elevation_rad));
+    for (size_t azimuth_idx = 0; azimuth_idx < kNumAzimuths; ++azimuth_idx) {
       for (int degree = 1; degree <= max_ambisonic_order_; ++degree) {
         for (int order = -degree; order <= degree; ++order) {
-          const size_t alp_index =
-              alp_generator.GetIndex(degree, std::abs(order));
-          const float alp_value =
-              temp_associated_legendre_polynomials[alp_index];
           const size_t raw_coeff_idx = AcnSequence(degree, order) - 1;
+          const float alp_value = alp_vals[alp_indices[raw_coeff_idx]];
+          const float horiz =
+              (order >= 0) ? cos_az[order * kNumAzimuths + azimuth_idx]
+                           : sin_az[(-order) * kNumAzimuths + azimuth_idx];
           const size_t encoder_table_idx =
               GetEncoderTableIndex(azimuth_idx, elevation_idx, raw_coeff_idx,
                                    kNumElevations, max_num_coeffs_in_table_);
           encoder_table_[encoder_table_idx] =
-              Sn3dNormalization(degree, order) *
-              UnnormalizedSphericalHarmonic(alp_value, order, angle.azimuth());
+              norm_vals[raw_coeff_idx] * alp_value * horiz;
         }
       }
     }

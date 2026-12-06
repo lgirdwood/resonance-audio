@@ -23,12 +23,19 @@ namespace vraudio {
 
 inline GraphManagerConfig GlobalConfig() {
   GraphManagerConfig config;
+#ifdef RESONANCE_FOA_ONLY
+  config.configuration_name = "SOF FOA Config";
+
+  config.max_ambisonic_order = 1;
+  config.sh_hrir_filenames = {{1, "WAV/Subject_002/SH/sh_hrir_order_1.wav"}};
+#else
   config.configuration_name = "Global Config";
 
   config.max_ambisonic_order = 3;
   config.sh_hrir_filenames = {{1, "WAV/Subject_002/SH/sh_hrir_order_1.wav"},
                               {2, "WAV/Subject_002/SH/sh_hrir_order_2.wav"},
                               {3, "WAV/Subject_002/SH/sh_hrir_order_3.wav"}};
+#endif
   return config;
 }
 

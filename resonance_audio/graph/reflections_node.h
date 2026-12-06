@@ -17,6 +17,27 @@ limitations under the License.
 #ifndef RESONANCE_AUDIO_GRAPH_REFLECTIONS_NODE_H_
 #define RESONANCE_AUDIO_GRAPH_REFLECTIONS_NODE_H_
 
+#ifdef RESONANCE_DISABLE_ROOM_REVERB
+
+#include "graph/system_settings.h"
+#include "node/processing_node.h"
+
+namespace vraudio {
+
+/* Lightweight stub when room reflections are disabled to save ~430 KB DRAM. */
+class ReflectionsNode : public ProcessingNode {
+ public:
+  explicit ReflectionsNode(const SystemSettings&) {}
+  void Update() {}
+
+ protected:
+  const AudioBuffer* AudioProcess(const NodeInput&) override { return nullptr; }
+};
+
+}  // namespace vraudio
+
+#else
+
 #include <vector>
 
 #include "ambisonics/foa_rotator.h"
@@ -74,5 +95,7 @@ class ReflectionsNode : public ProcessingNode {
 };
 
 }  // namespace vraudio
+
+#endif  // RESONANCE_DISABLE_ROOM_REVERB
 
 #endif  // RESONANCE_AUDIO_GRAPH_REFLECTIONS_NODE_H_
